@@ -60,7 +60,7 @@ import {
   transformTrace,
 } from './resultTransformer';
 import { doTempoMetricsStreaming, doTempoSearchStreaming } from './streaming';
-import { TempoJsonData, TempoQuery } from './types';
+import { ExplainResponse, TempoJsonData, TempoQuery } from './types';
 import { getErrorMessage, mapErrorMessage, migrateFromSearchToTraceQLSearch } from './utils';
 import { TempoVariableSupport } from './variables';
 
@@ -868,6 +868,15 @@ export class TempoDatasource extends DataSourceWithBackend<TempoQuery, TempoJson
 
     const res = await this.getResource(url, params, { method: 'GET', hideFromInspector: true });
     return res?.data ?? res;
+  }
+
+  async explainQuery(query: string, range?: TimeRange): Promise<ExplainResponse> {
+    const params: Record<string, string | number> = { q: query };
+    if (range) {
+      params['start'] = Math.floor(range.from.valueOf() / 1000);
+      params['end'] = Math.floor(range.to.valueOf() / 1000);
+    }
+    return this.getResource('api/explain', params);
   }
 
   async testDatasource(): Promise<TestDataSourceResponse> {

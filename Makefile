@@ -326,6 +326,16 @@ run-go: ## Build and run web server immediately.
 	$(GO) run -race $(if $(GO_BUILD_TAGS),-build-tags=$(GO_BUILD_TAGS)) \
 		./pkg/cmd/grafana -- server -profile -profile-addr=127.0.0.1 -profile-port=6000 -packaging=dev cfg:app_mode=development
 
+.PHONY: run-tempo-dev
+run-tempo-dev: build-js ## Build frontend assets then run Grafana connected to a local Docker Tempo instance (see tempo/example/docker-compose/single-binary).
+	GF_SERVER_HTTP_PORT=3001 \
+	GF_AUTH_ANONYMOUS_ENABLED=true \
+	GF_AUTH_ANONYMOUS_ORG_ROLE=Admin \
+	GF_AUTH_DISABLE_LOGIN_FORM=true \
+	GF_FEATURE_TOGGLES_ENABLE="traceqlEditor metricsSummary" \
+	$(GO) run -race $(if $(GO_BUILD_TAGS),-build-tags=$(GO_BUILD_TAGS)) \
+		./pkg/cmd/grafana -- server -packaging=dev cfg:app_mode=development
+
 .PHONY: run-frontend
 run-frontend: deps-js ## Fetch js dependencies and watch frontend for rebuild
 	yarn start

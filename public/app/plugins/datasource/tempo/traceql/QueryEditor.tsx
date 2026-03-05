@@ -1,13 +1,16 @@
 import { css } from '@emotion/css';
 import { defaults } from 'lodash';
-import { useState } from 'react';
+import { SyntheticEvent, useState } from 'react';
 
 import { CoreApp, GrafanaTheme2, QueryEditorProps } from '@grafana/data';
 import { config, reportInteraction } from '@grafana/runtime';
 import { Alert, Button, InlineLabel, TextLink, useStyles2 } from '@grafana/ui';
+import { QueryHeaderSwitch } from '@grafana/plugin-ui';
 
 import { TempoDatasource } from '../datasource';
-import { defaultQuery, MyDataSourceOptions, TempoQuery } from '../types';
+import { defaultQuery, ExplainNode, MyDataSourceOptions, TempoQuery } from '../types';
+
+import { ExplainPanel } from './ExplainPanel';
 
 import { TempoQueryBuilderOptions } from './TempoQueryBuilderOptions';
 import { TraceQLEditor } from './TraceQLEditor';
@@ -21,6 +24,38 @@ type Props = EditorProps & QueryEditorProps<TempoDatasource, TempoQuery, MyDataS
 export function QueryEditor(props: Props) {
   const styles = useStyles2(getStyles);
   const query = defaults(props.query, defaultQuery);
+
+  const EXPLAIN_KEY = 'TempoQueryEditorExplainDefault';
+  const [explain, setExplain] = useState(window.localStorage.getItem(EXPLAIN_KEY) === 'true');
+  const [explainPlan, setExplainPlan] = useState<ExplainNode | null>(null);
+  const [explainError, setExplainError] = useState<string | null>(null);
+
+  const onExplainChange = (e: SyntheticEvent<HTMLInputElement>) => {
+    const checked = e.currentTarget.checked;
+    window.localStorage.setItem(EXPLAIN_KEY, checked ? 'true' : 'false');
+    setExplain(checked);
+    if (!checked) {
+      setExplainPlan(null);
+      setExplainError(null);
+    }
+  };
+
+  const onRunQuery = () => {
+    props.onRunQuery();
+    if (explain && query.query) {
+      props.datasource
+        .explainQuery(query.query, props.range)
+        .then((resp) => {
+          setExplainPlan(resp.plan ?? null);
+          setExplainError(null);
+        })
+        .catch((err: unknown) => {
+          setExplainError(err instanceof Error ? err.message : 'Failed to fetch explain plan');
+          setExplainPlan(null);
+        });
+    }
+  };
+
   const [showCopyFromSearchButton, setShowCopyFromSearchButton] = useState(() => {
     const genQuery = props.datasource.languageProvider.generateQueryFromFilters({
       traceqlFilters: query.filters || [],
@@ -77,12 +112,13 @@ export function QueryEditor(props: Props) {
           </Button>
         </div>
       )}
+      <QueryHeaderSwitch label="Explain query" value={explain} onChange={onExplainChange} />
       <TraceQLEditor
         placeholder="Enter a TraceQL query or trace ID (run with Shift+Enter)"
         query={query}
         onChange={props.onChange}
         datasource={props.datasource}
-        onRunQuery={props.onRunQuery}
+        onRunQuery={onRunQuery}
         range={props.range}
       />
       <div className={styles.optionsContainer}>
@@ -94,6 +130,12 @@ export function QueryEditor(props: Props) {
           app={props.app}
         />
       </div>
+      {explain && explainError && (
+        <Alert title="Failed to load explain plan" severity="warning">
+          {explainError}
+        </Alert>
+      )}
+      {explain && explainPlan && <ExplainPanel root={explainPlan} />}
     </>
   );
 }

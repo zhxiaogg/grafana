@@ -56,6 +56,7 @@ func ProvideService(httpClientProvider *httpclient.Provider, tracer trace.Tracer
 	mux := http.NewServeMux()
 	mux.HandleFunc("/tags", s.handleTags)
 	mux.HandleFunc("/tag-values", s.handleTagValues)
+	mux.HandleFunc("/api/explain", s.handleExplain)
 	s.resourceHandler = httpadapter.New(mux)
 
 	return s
@@ -264,6 +265,11 @@ func (s *Service) CheckHealth(ctx context.Context, req *backend.CheckHealthReque
 		Status:  backend.HealthStatusOk,
 		Message: "Data source is working",
 	}, nil
+}
+
+// handleExplain handles requests to /api/explain resource
+func (s *Service) handleExplain(rw http.ResponseWriter, req *http.Request) {
+	s.proxyToTempo(rw, req, "api/explain")
 }
 
 // handleTags handles requests to /tags resource

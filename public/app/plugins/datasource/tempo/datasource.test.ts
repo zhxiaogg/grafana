@@ -50,7 +50,7 @@ import mockJson from './test/mockJsonResponse.json';
 import mockServiceGraph from './test/mockServiceGraph.json';
 import { createTempoDatasource } from './test/mocks';
 import { initTemplateSrv } from './test/test_utils';
-import { TempoJsonData, TempoQuery } from './types';
+import { ExplainResponse, TempoJsonData, TempoQuery } from './types';
 
 describe('Tempo data source', () => {
   // Mock the console error so that running the test suite doesnt throw the error
@@ -329,6 +329,43 @@ describe('Tempo data source', () => {
       jest.spyOn(ds, 'getResource').mockResolvedValue({ data: 'test-data' });
       const response = await ds.metadataRequest('api/v2/search/tags');
       expect(response).toBe('test-data');
+    });
+  });
+
+  describe('explainQuery', () => {
+    it('calls api/explain with the query and time range', async () => {
+      const ds = new TempoDatasource(defaultSettings);
+      const mockResponse: ExplainResponse = {
+        plan: { name: 'TraceScanNode', detail: 'TraceScan[allConds=false]' },
+      };
+      jest.spyOn(ds, 'getResource').mockResolvedValue(mockResponse);
+
+      const range = {
+        from: dateTime(new Date(2024, 0, 1, 0, 0, 0)),
+        to: dateTime(new Date(2024, 0, 1, 1, 0, 0)),
+        raw: { from: 'now-1h', to: 'now' },
+      };
+      const result = await ds.explainQuery('{status=error}', range);
+
+      expect(ds.getResource).toHaveBeenCalledWith('api/explain', {
+        q: '{status=error}',
+        start: expect.any(Number),
+        end: expect.any(Number),
+      });
+      expect(result).toEqual(mockResponse);
+    });
+
+    it('calls api/explain without time range params when range is not provided', async () => {
+      const ds = new TempoDatasource(defaultSettings);
+      const mockResponse: ExplainResponse = {
+        plan: { name: 'RateNode', detail: 'Rate[]' },
+      };
+      jest.spyOn(ds, 'getResource').mockResolvedValue(mockResponse);
+
+      const result = await ds.explainQuery('{status=error} | rate()');
+
+      expect(ds.getResource).toHaveBeenCalledWith('api/explain', { q: '{status=error} | rate()' });
+      expect(result).toEqual(mockResponse);
     });
   });
 

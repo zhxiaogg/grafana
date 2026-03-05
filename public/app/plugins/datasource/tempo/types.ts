@@ -110,3 +110,13 @@ export type Scope = {
   name: string;
   tags: string[];
 };
+
+export interface ExplainNode {
+  name: string;
+  detail: string;
+  children?: ExplainNode[];
+}
+
+export interface ExplainResponse {
+  plan: ExplainNode;
+}
